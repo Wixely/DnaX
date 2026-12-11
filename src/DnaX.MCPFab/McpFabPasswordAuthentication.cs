@@ -28,7 +28,7 @@ public static class McpFabAuthentication
 /// <para>
 /// Replaces the hand-rolled middleware that was byte-identical modulo namespace in seventeen
 /// servers, with two corrections. The original compared with <c>StringComparison.Ordinal</c>,
-/// which is not constant time; this uses <see cref="CryptographicOperations.FixedTimeEquals"/>,
+/// which is not constant time; this uses <see cref="CryptographicOperations.FixedTimeEquals(ReadOnlySpan{byte}, ReadOnlySpan{byte})"/>,
 /// as Kodi and ADB already did.
 /// </para>
 /// <para>

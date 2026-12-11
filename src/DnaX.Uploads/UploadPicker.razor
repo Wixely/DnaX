@@ -13,8 +13,14 @@
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (!firstRender) return;
-        var module = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/DnaX.Uploads/uploads.js");
-        await module.InvokeVoidAsync("mount", host, Endpoint, Profile);
-        await module.DisposeAsync();
+        try
+        {
+            await using var module = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/DnaX.Uploads/uploads.js");
+            await module.InvokeVoidAsync("mount", host, Endpoint, Profile);
+        }
+        catch (JSDisconnectedException)
+        {
+            // The circuit went away before the picker mounted; there is no page left to render into.
+        }
     }
 }
