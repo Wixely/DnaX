@@ -234,6 +234,16 @@ jobs:
           # The Dockerfile COPYs this path relative to the build context.
           echo "PROJECT_FILE=${project_file#./}" >> "$GITHUB_ENV"
 
+          # The server listens on Server:Port from its own config; this only labels the image
+          # with it (EXPOSE). Read from the shipped {Product}.json so it cannot drift.
+          config="$(dirname "${project_file}")/${project_name}.json"
+          port="$(jq -r '.Server.Port // empty' "${config}" 2>/dev/null || true)"
+          if [[ ! "${port}" =~ ^[0-9]+$ ]]; then
+            echo "::warning::No numeric Server.Port in ${config}; the image will EXPOSE 5700."
+            port=5700
+          fi
+          echo "SERVER_PORT=${port}" >> "$GITHUB_ENV"
+
       - name: Set up QEMU
         uses: docker/setup-qemu-action@v3
 
@@ -267,6 +277,7 @@ jobs:
           platforms: ${{ inputs.docker_platforms }}
           build-args: |
             PROJECT=${{ env.PROJECT_FILE }}
+            PORT=${{ env.SERVER_PORT }}
           secrets: |
             nuget_github_token=${{ secrets.GITHUB_TOKEN }}
           push: ${{ startsWith(github.ref, 'refs/tags/') }}

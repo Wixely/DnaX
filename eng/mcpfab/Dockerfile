@@ -6,7 +6,7 @@
 #
 # Build args:
 #   PROJECT      server project file name, e.g. RedisMCPSharp.csproj
-#   PORT         listening port, e.g. 5713
+#   PORT         the port to EXPOSE, e.g. 5713. Metadata only - see the runtime stage.
 #
 #   docker build --build-arg PROJECT=RedisMCPSharp.csproj \
 #                --build-arg PORT=5713 .
@@ -75,8 +75,13 @@ ENV DOTNET_ENVIRONMENT=Production \
 # unprefixed environment variables to the configuration chain before the prefixed ones,
 # so these bind correctly for every server without needing the prefix at all.
 # Bind to all interfaces inside the container; the port is published by the host.
+#
+# Server__Port is deliberately NOT set. Environment variables override {Product}.json, and
+# the release workflow never passed PORT, so the image listened on the 5700 default rather
+# than the server's own port - RedisMCPSharp's on 5700 instead of 5713. The port now comes
+# from Server:Port in the product config, the same place MCPHub reads it from, and can still
+# be overridden at run time with -e Server__Port=....
 ENV Server__Host=0.0.0.0 \
-    Server__Port=${PORT} \
     Server__Path=/mcp
 
 RUN mkdir -p /app/logs && chown -R $APP_UID:0 /app
