@@ -97,6 +97,25 @@ jobs:
             artifacts/packages/*.nupkg
             artifacts/packages/*.snupkg
 
+  # Secondary target: proves the libraries build and pass their tests on .NET 11. It never packs
+  # or publishes - packages come only from the net10.0 build above - and nothing waits on it.
+  build-test-net11:
+    strategy:
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 11.0.x
+
+      - name: Build and test (net11.0)
+        shell: pwsh
+        run: ./eng/Build-Net11.ps1 -SdkVersion 11.0.100
+
   publish-github-packages:
     needs: build-test-pack
     if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))

@@ -13,6 +13,8 @@ name: MCPFab server release
 #   jobs:
 #     release:
 #       uses: Wixely/DnaX/.github/workflows/mcpsharp-server.yml@main
+#       with:
+#         net11_check: true   # optional secondary .NET 11 build and test
 #       permissions:
 #         contents: write
 #         packages: write
@@ -55,6 +57,11 @@ on:
         type: string
         required: false
         default: "linux/amd64,linux/arm64"
+      net11_check:
+        description: "Also build and test against net11.0 with the .NET 11 SDK. Never gates the release."
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: write
@@ -267,6 +274,64 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+  # Secondary target. Everything that ships - the release assets and the container - is net10.0;
+  # this only proves the server still builds and passes its tests on .NET 11. The release job does
+  # not wait on it.
+  net11:
+    name: Build and test on .NET 11
+    if: inputs.net11_check
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v4
+
+      - name: Resolve solution
+        shell: bash
+        env:
+          IN_SOLUTION_FILE: ${{ inputs.solution_file }}
+        run: |
+          set -euo pipefail
+          solution_file="${IN_SOLUTION_FILE}"
+          if [[ -z "${solution_file}" ]]; then
+            solution_file="$(find . -maxdepth 2 \( -name '*.slnx' -o -name '*.sln' \) | sort | head -n 1)"
+          fi
+          if [[ -z "${solution_file}" ]]; then
+            echo "Could not resolve the solution. Pass solution_file explicitly." >&2
+            exit 1
+          fi
+          echo "SOLUTION_FILE=${solution_file}" >> "$GITHUB_ENV"
+
+      - name: Set up .NET 11
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 11.0.x
+
+      # The repository's global.json pins the .NET 10 SDK, which cannot target net11.0. This
+      # runner is thrown away afterwards, so overwrite it rather than restore it.
+      - name: Select the .NET 11 SDK
+        shell: bash
+        run: |
+          printf '{ "sdk": { "version": "11.0.100", "rollForward": "latestFeature", "allowPrerelease": false } }\n' > global.json
+          dotnet --version
+
+      - name: Authenticate package restore
+        run: >
+          dotnet nuget update source GitHub-Wixely-Packages
+          --username "${GITHUB_REPOSITORY_OWNER}"
+          --password "${{ secrets.GITHUB_TOKEN }}"
+          --store-password-in-clear-text
+          --configfile NuGet.config
+
+      - name: Restore
+        run: dotnet restore "${{ env.SOLUTION_FILE }}" -p:McpFabTargetFramework=net11.0
+
+      - name: Build
+        run: dotnet build "${{ env.SOLUTION_FILE }}" -c Release --no-restore -p:McpFabTargetFramework=net11.0
+
+      - name: Test
+        run: dotnet test "${{ env.SOLUTION_FILE }}" -c Release --no-build --no-restore -p:McpFabTargetFramework=net11.0
 
   release:
     name: Publish GitHub release

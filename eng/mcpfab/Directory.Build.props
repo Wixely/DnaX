@@ -59,13 +59,27 @@
     <McpFabTrimMode>partial</McpFabTrimMode>
   </PropertyGroup>
 
+  <!--
+    net10.0 is what ships: the release assets and the container. McpFabTargetFramework=net11.0 is
+    a secondary, build-and-test only check, run by the shared workflow's net11_check job with the
+    .NET 11 SDK. Passed as a -p: flag, so it is set before this file is evaluated.
+  -->
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <McpFabTargetFramework Condition="'$(McpFabTargetFramework)' == ''">net10.0</McpFabTargetFramework>
+    <TargetFramework>$(McpFabTargetFramework)</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <Deterministic>true</Deterministic>
     <ContinuousIntegrationBuild Condition="'$(CI)' == 'true'">true</ContinuousIntegrationBuild>
     <AnalysisLevel>latest</AnalysisLevel>
+  </PropertyGroup>
+
+  <!--
+    On net11.0 some Microsoft.Extensions packages a server may reference directly are part of the
+    shared framework, and NuGet flags them as redundant (NU1510). They are still needed on net10.0.
+  -->
+  <PropertyGroup Condition="'$(McpFabTargetFramework)' == 'net11.0'">
+    <NoWarn>$(NoWarn);NU1510</NoWarn>
   </PropertyGroup>
 
   <!--

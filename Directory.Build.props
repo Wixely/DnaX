@@ -1,6 +1,12 @@
 <Project>
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <!--
+      net10.0 is the shipping target. DnaXTargetFramework=net11.0 is a secondary, build-and-test
+      only configuration (it needs the .NET 11 SDK, see eng/Build-Net11.ps1); packages are only
+      ever packed and published from the net10.0 build.
+    -->
+    <DnaXTargetFramework Condition="'$(DnaXTargetFramework)' == ''">net10.0</DnaXTargetFramework>
+    <TargetFramework>$(DnaXTargetFramework)</TargetFramework>
     <LangVersion>14.0</LangVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
@@ -9,7 +15,7 @@
     <ContinuousIntegrationBuild Condition="'$(CI)' == 'true'">true</ContinuousIntegrationBuild>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <NoWarn>$(NoWarn);CS1591</NoWarn>
-    <PackageVersion>10.0.0-alpha.13</PackageVersion>
+    <PackageVersion>10.0.0-alpha.14</PackageVersion>
     <Authors>DNAX contributors</Authors>
     <Company>DNAX contributors</Company>
     <Product>DNA X</Product>
@@ -23,6 +29,25 @@
     <PublishRepositoryUrl>true</PublishRepositoryUrl>
     <IncludeSymbols>true</IncludeSymbols>
     <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+  </PropertyGroup>
+  <!--
+    On net11.0 the Microsoft.Extensions abstractions the libraries reference are part of the shared
+    framework, so NuGet flags the references as redundant (NU1510). They are still required on
+    net10.0, which is what ships, so keep them and silence the warning for the secondary build only.
+  -->
+  <PropertyGroup Condition="'$(DnaXTargetFramework)' == 'net11.0'">
+    <NoWarn>$(NoWarn);NU1510</NoWarn>
+    <!--
+      Restore output (project.assets.json) is not per-framework by default, so a net11.0 restore
+      would overwrite the net10.0 one and each build would invalidate the other. Kept under obj/
+      so neither build's default globs pick it up.
+    -->
+    <MSBuildProjectExtensionsPath>$(MSBuildProjectDirectory)/obj/net11/</MSBuildProjectExtensionsPath>
+    <!--
+      The Web SDK rewrites BaseIntermediateOutputPath to an absolute path, which MSB3539 reports
+      whenever it differs from MSBuildProjectExtensionsPath. Here that difference is the point.
+    -->
+    <EnableBaseIntermediateOutputPathMismatchWarning>false</EnableBaseIntermediateOutputPathMismatchWarning>
   </PropertyGroup>
   <ItemGroup Condition="'$(IsPackable)' != 'false'">
     <None Include="$(MSBuildThisFileDirectory)README.md" Pack="true" PackagePath="\" />
