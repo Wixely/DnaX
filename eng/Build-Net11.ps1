@@ -22,9 +22,14 @@ $globalJson = Join-Path $root 'global.json'
 $solution = Join-Path $root 'DNAX.slnx'
 $original = [System.IO.File]::ReadAllText($globalJson)
 
-function Invoke-Dotnet {
-    & dotnet @args
-    if ($LASTEXITCODE -ne 0) { throw "dotnet $($args[0]) failed with exit code $LASTEXITCODE." }
+# Arguments go in as one string array, not through $args: PowerShell 7 parses an unquoted
+# -p:Name=value passed to a function as a colon-bound parameter and hands dotnet "-p:" and
+# "Name=value" separately, which MSBuild then reads as a second project (MSB1008).
+$tfm = '-p:DnaXTargetFramework=net11.0'
+
+function Invoke-Dotnet([string[]]$Arguments) {
+    & dotnet @Arguments
+    if ($LASTEXITCODE -ne 0) { throw "dotnet $($Arguments[0]) failed with exit code $LASTEXITCODE." }
 }
 
 try {
@@ -33,10 +38,10 @@ try {
 
     Push-Location $root
     try {
-        Invoke-Dotnet --version
-        Invoke-Dotnet restore $solution -p:DnaXTargetFramework=net11.0
-        Invoke-Dotnet build $solution --configuration $Configuration --no-restore -p:DnaXTargetFramework=net11.0
-        Invoke-Dotnet test $solution --configuration $Configuration --no-build --no-restore -p:DnaXTargetFramework=net11.0
+        Invoke-Dotnet @('--version')
+        Invoke-Dotnet @('restore', $solution, $tfm)
+        Invoke-Dotnet @('build', $solution, '--configuration', $Configuration, '--no-restore', $tfm)
+        Invoke-Dotnet @('test', $solution, '--configuration', $Configuration, '--no-build', '--no-restore', $tfm)
     }
     finally {
         Pop-Location
